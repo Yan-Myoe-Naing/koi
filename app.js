@@ -154,7 +154,7 @@ function renderFeatured(projects, user) {
         ${hasPeek(p)
           ? `<div class="post__peek" data-preview="${esc(p.slug)}" aria-hidden="true"></div>`
           : `<span class="post__glyph" aria-hidden="true">${esc(initials(p.title))}</span>`}
-        <div class="post__meta"><span>${String(i + 1).padStart(2, "0")} / Project</span><span>${esc(p.year)}</span></div>
+        <div class="post__meta"><span>${String(i + 1).padStart(2, "0")} / ${esc(p.categories[0] || "Project")}</span><span>${esc(p.year)}</span></div>
         <h3 class="post__title">${esc(p.title)}</h3>
         ${p.slug && window.Demos ? `<button type="button" class="post__try" data-demo="${esc(p.slug)}">Try it <span aria-hidden="true">▶</span><span class="sr-only"> — interactive demo of ${esc(p.title)}</span></button>` : ""}
       </div>
@@ -180,10 +180,26 @@ function renderFeatured(projects, user) {
   );
 }
 
-function renderWorkList(projects, activeTag) {
-  const shown = activeTag
-    ? projects.filter((p) => p.categories.includes(activeTag) || p.tags.includes(activeTag))
-    : projects;
+let workProjects = [];
+let workQuery = "";
+let workTag = "";
+
+function projectMatches(p) {
+  const tagOk = !workTag || p.categories.includes(workTag) || p.tags.includes(workTag);
+  if (!tagOk) return false;
+  const q = workQuery.trim().toLowerCase();
+  if (!q) return true;
+  return [p.title, p.summary, p.year, ...p.tags, ...p.categories].join(" ").toLowerCase().includes(q);
+}
+
+function renderWorkList() {
+  const shown = workProjects.filter(projectMatches);
+  const meta = $("#workMeta");
+  if (meta) {
+    meta.textContent = shown.length === workProjects.length
+      ? `${workProjects.length} projects`
+      : `${shown.length} of ${workProjects.length}`;
+  }
   $("#workList").innerHTML = shown.length
     ? shown.map((p, i) => `
       <li class="work-row reveal"${p.slug ? ` id="work-${esc(p.slug)}"` : ""}>
@@ -194,10 +210,11 @@ function renderWorkList(projects, activeTag) {
             <span class="tags">${p.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</span>
           </span>
           <span class="work-row__summary">${esc(p.summary)}</span>
+          <span class="work-row__year">${esc(String(p.year || ""))}</span>
           <span class="work-row__arrow" aria-hidden="true">→</span>
         </a>
       </li>`).join("")
-    : `<li class="empty">No projects with that tag yet.</li>`;
+    : `<li class="empty">${workQuery.trim() ? "No projects match that search." : "No projects in this category yet."}</li>`;
   observeReveals();
 }
 
@@ -212,14 +229,19 @@ function renderFilters(projects, categories) {
   }
 
   $("#filters").innerHTML =
-    `<button class="chip is-on" data-tag="">All</button>` +
-    tags.map((t) => `<button class="chip" data-tag="${esc(t)}">${esc(t)}</button>`).join("");
+    `<button class="chip is-on" type="button" data-tag="" aria-pressed="true">All</button>` +
+    tags.map((t) => `<button class="chip" type="button" data-tag="${esc(t)}" aria-pressed="false">${esc(t)}</button>`).join("");
 
   $("#filters").addEventListener("click", (e) => {
     const chip = e.target.closest(".chip");
     if (!chip) return;
-    document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("is-on", c === chip));
-    renderWorkList(projects, chip.dataset.tag);
+    workTag = chip.dataset.tag || "";
+    document.querySelectorAll(".chip").forEach((c) => {
+      const on = c === chip;
+      c.classList.toggle("is-on", on);
+      c.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    renderWorkList();
   });
 }
 
@@ -242,15 +264,46 @@ function renderProfile(profile) {
   if (profile.linkedin) links.push(`<a href="${esc(profile.linkedin)}" target="_blank" rel="noopener">LinkedIn ↗</a>`);
   if (profile.email) links.push(`<a href="mailto:${esc(profile.email)}">Email ↗</a>`);
   $("#contactLinks").innerHTML = links.join("");
+  const heroLinks = $("#heroLinks");
+  if (heroLinks) heroLinks.innerHTML = links.map((link) => link.replace(" ↗", "")).join('<span aria-hidden="true"> · </span>');
   $("#year").textContent = new Date().getFullYear();
 }
 
 // ---------- effects ----------
+let updateCarousel = () => {};
+
 function setupCarouselButtons() {
   const track = $("#featured");
+  const prev = $("#prevBtn");
+  const next = $("#nextBtn");
+  const status = $("#carouselStatus");
   const step = () => (track.querySelector(".post")?.offsetWidth || 320) + 22;
-  $("#prevBtn").addEventListener("click", () => track.scrollBy({ left: -step(), behavior: "smooth" }));
-  $("#nextBtn").addEventListener("click", () => track.scrollBy({ left: step(), behavior: "smooth" }));
+
+  updateCarousel = () => {
+    const cards = [...track.querySelectorAll(".post")];
+    const max = track.scrollWidth - track.clientWidth;
+    prev.disabled = track.scrollLeft <= 48;
+    next.disabled = cards.length < 2 || max <= 4 || track.scrollLeft >= max - 4;
+    if (!status) return;
+    if (!cards.length) {
+      status.textContent = "";
+      return;
+    }
+    const edge = track.getBoundingClientRect().left + 48;
+    let index = 0;
+    cards.forEach((card, i) => { if (card.getBoundingClientRect().left <= edge) index = i; });
+    status.textContent = `${String(index + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
+  };
+
+  prev.addEventListener("click", () => track.scrollBy({ left: -step(), behavior: "smooth" }));
+  next.addEventListener("click", () => track.scrollBy({ left: step(), behavior: "smooth" }));
+  track.addEventListener("scroll", () => updateCarousel(), { passive: true });
+  track.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    track.scrollBy({ left: e.key === "ArrowRight" ? step() : -step(), behavior: "smooth" });
+  });
+  window.addEventListener("resize", () => updateCarousel());
 }
 
 let revealObserver;
@@ -269,12 +322,24 @@ function observeReveals() {
 
 function setupRail() {
   const ticks = [...document.querySelectorAll(".rail__tick")];
+  const mobileLinks = [...document.querySelectorAll(".topnav a")];
   const sections = ticks.map((t) => document.querySelector(t.getAttribute("href")));
   const update = () => {
     const y = window.scrollY + window.innerHeight * 0.35;
     let current = 0;
     sections.forEach((s, i) => { if (s && s.offsetTop <= y) current = i; });
-    ticks.forEach((t, i) => t.classList.toggle("is-active", i === current));
+    ticks.forEach((t, i) => {
+      const on = i === current;
+      t.classList.toggle("is-active", on);
+      if (on) t.setAttribute("aria-current", "true");
+      else t.removeAttribute("aria-current");
+    });
+    mobileLinks.forEach((a, i) => {
+      const on = i === current;
+      a.classList.toggle("is-active", on);
+      if (on) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
   };
   window.addEventListener("scroll", update, { passive: true });
   update();
@@ -673,7 +738,16 @@ function setupLens() {
 }
 
 // ---------- start ----------
+function stampDate() {
+  const label = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  const pretty = label.replace(/^(\d{2}) (\w{3}) (\d{4})$/, "$1 $2, $3");
+  const cover = $("#coverDate");
+  if (cover) cover.textContent = pretty;
+  document.querySelectorAll(".today").forEach((node) => { node.textContent = pretty; });
+}
+
 async function init() {
+  stampDate();
   setupHeroDots();
   setupLens();
   setupDroplets();
@@ -690,9 +764,16 @@ async function init() {
   const projects = buildProjectList({ ...config, profile }, repos);
 
   $("#projectCount").textContent = projects.length;
+  const heroCount = $("#heroCount");
+  if (heroCount) heroCount.textContent = String(projects.length);
+  workProjects = projects;
   renderFeatured(projects, profile.github_user);
   renderFilters(projects, settings.filter_categories);
-  renderWorkList(projects, "");
+  const search = $("#workSearch");
+  if (search) search.addEventListener("input", (e) => { workQuery = e.target.value; renderWorkList(); });
+  renderWorkList();
+  requestAnimationFrame(() => updateCarousel());
+  setTimeout(updateCarousel, 120);
   observeReveals();
   if (window.Demos) window.Demos.attach(projects);   // previews + "Try it" demos
   if (/^#(?:project|work)-[\w-]+$/.test(location.hash)) {

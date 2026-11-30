@@ -4,17 +4,21 @@
     "name": "YAN MYOE NAING",
     "nickname": "Louis",
     "tagline": "Turning messy data into models, insights and tools people can actually use.",
-    "subtitle": "Applied AI & Analytics student at Singapore Polytechnic",
+    "subtitle": "Diploma in Applied AI & Analytics, Singapore Polytechnic",
+    "role": "Aspiring data analyst",
+    "location": "Singapore",
     "github_user": "Yan-Myoe-Naing",
     "email": "",
-    "linkedin": ""
+    "linkedin": "https://www.linkedin.com/in/yan-myoe-naing/"
   },
   "settings": {
     "auto_load_github_repos": true,
     "hide_repos": [
       "Yan-Myoe-Naing",
       "Yan-Myoe-Naing.github.io",
-      "portfolio"
+      "portfolio",
+      "koi",
+      "portfolio-koi"
     ],
     "show_forks": false,
     "filter_categories": [

@@ -95,6 +95,8 @@ Then open http://localhost:8000
 
 ## Publishing (GitHub Pages)
 
-1. Put these files in a repo called `Yan-Myoe-Naing.github.io`.
-2. On GitHub, go to **Settings → Pages**, then set **Source** to *Deploy from a branch*, choose `main`, and pick `/ (root)`.
-3. The site goes live at **https://yan-myoe-naing.github.io** about a minute later. Every push updates it.
+This version is published at [yan-myoe-naing.github.io](https://yan-myoe-naing.github.io/) from the **Yan-Myoe-Naing.github.io** repository. The redesign was prepared in [SINING-NEO’s portfolio repository](https://github.com/SINING-NEO/louis-portfolio).
+
+1. Keep the files at the root of the repo.
+2. On GitHub, go to **Settings → Pages**, set **Source** to *Deploy from a branch*, choose `main`, and pick `/ (root)`.
+3. Every push to `main` updates the main portfolio.
